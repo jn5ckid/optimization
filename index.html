@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Grasshopper 최적화 플러그인 가이드</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --primary: rgb(1, 111, 98);
+      --primary-light: rgba(1, 111, 98, 0.08);
+      --primary-mid: rgba(1, 111, 98, 0.18);
+      --primary-border: rgba(1, 111, 98, 0.3);
+      --accent-blue: #1565C0;
+      --accent-blue-light: rgba(21,101,192,0.08);
+      --accent-purple: #5E35B1;
+      --accent-purple-light: rgba(94,53,177,0.08);
+      --accent-coral: #D84315;
+      --accent-coral-light: rgba(216,67,21,0.06);
+      --accent-amber: #F57F17;
+      --accent-amber-light: rgba(245,127,23,0.08);
+      --text-main: #1a1a1a;
+      --text-sub: #555;
+      --bg: #ffffff;
+      --divider: #e5e5e5;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text-main);
+      font-family: 'Noto Sans KR', sans-serif;
+      font-size: 15px;
+      line-height: 1.75;
+      padding: 60px 24px 100px;
+    }
+    .page { max-width: 820px; margin: 0 auto; }
+
+    /* Header */
+    .header { border-left: 4px solid var(--primary); padding-left: 20px; margin-bottom: 48px; }
+    .header .tag { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--primary); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 8px; }
+    .header h1 { font-size: 26px; font-weight: 700; color: var(--text-main); line-height: 1.3; }
+    .header .goal { margin-top: 10px; font-size: 14px; color: var(--text-sub); }
+    .header .goal strong { color: var(--primary); font-weight: 700; }
+
+    /* Phase label */
+    .phase-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 13px; font-weight: 500; color: var(--primary);
+      letter-spacing: 0.08em; margin: 48px 0 20px;
+      padding: 8px 14px; background: var(--primary-light);
+      border-radius: 6px; display: inline-block;
+    }
+
+    /* Section block */
+    .section { margin-bottom: 36px; border: 1px solid var(--divider); border-radius: 12px; overflow: hidden; }
+    .section-header {
+      background: var(--primary-light); padding: 14px 20px;
+      border-bottom: 1px solid var(--divider); display: flex; align-items: center; gap: 12px;
+    }
+    .section-num {
+      font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500;
+      color: white; background: var(--primary); width: 28px; height: 28px;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .section-title { font-size: 16px; font-weight: 700; color: var(--text-main); }
+    .section-body { padding: 20px; }
+
+    .sub-block { margin-bottom: 16px; }
+    .sub-title {
+      font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500;
+      color: var(--text-sub); letter-spacing: 0.06em; text-transform: uppercase;
+      margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px dashed var(--divider);
+    }
+
+    ul { list-style: none; padding: 0; }
+    ul li { padding: 4px 0 4px 18px; position: relative; font-size: 14px; }
+    ul li::before { content: '–'; position: absolute; left: 0; color: var(--primary); font-weight: 700; }
+    ul li strong { font-weight: 700; }
+    ul ul { margin-top: 3px; margin-left: 12px; }
+    ul ul li { font-size: 13px; color: var(--text-sub); }
+    ul ul li::before { content: '·'; color: var(--primary-border); }
+
+    .point-box {
+      background: var(--primary-light); border-left: 3px solid var(--primary);
+      border-radius: 0 6px 6px 0; padding: 11px 15px; margin-top: 12px;
+    }
+    .point-label {
+      font-family: 'DM Mono', monospace; font-size: 11px; color: var(--primary);
+      font-weight: 500; letter-spacing: 0.1em; margin-bottom: 5px;
+    }
+    .point-box ul li { font-size: 13.5px; }
+
+    .tbl-wrap { overflow-x: auto; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead tr { background: var(--primary-light); border-bottom: 2px solid var(--primary-border); }
+    th { padding: 8px 12px; text-align: left; font-weight: 700; color: var(--primary); font-size: 12px; }
+    td { padding: 7px 12px; border-bottom: 1px solid var(--divider); vertical-align: top; }
+    td strong { font-weight: 700; }
+    td code, th code {
+      font-family: 'DM Mono', monospace; font-size: 11.5px;
+      background: var(--primary-mid); color: var(--primary); padding: 1px 5px; border-radius: 3px;
+    }
+
+    .flow-connector { text-align: center; font-size: 22px; color: var(--primary); margin: 10px 0; font-weight: 700; }
+
+    /* Plugin-specific accent colors */
+    .accent-gal .section-header { background: var(--accent-blue-light); }
+    .accent-gal .section-num { background: var(--accent-blue); }
+    .accent-gal .sub-title { color: var(--accent-blue); }
+    .accent-oct .section-header { background: var(--primary-light); }
+    .accent-oct .section-num { background: var(--primary); }
+    .accent-wal .section-header { background: var(--accent-purple-light); }
+    .accent-wal .section-num { background: var(--accent-purple); }
+
+    .term-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+    .term-card {
+      background: #fafafa; border: 1px solid var(--divider); border-radius: 8px; padding: 14px;
+    }
+    .term-card .term-name { font-weight: 700; font-size: 14px; color: var(--primary); margin-bottom: 4px; }
+    .term-card .term-eng { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-sub); margin-bottom: 6px; }
+    .term-card .term-desc { font-size: 13px; line-height: 1.6; }
+
+    @media (max-width: 600px) {
+      .term-grid { grid-template-columns: 1fr; }
+      body { padding: 30px 14px 60px; }
+      .header h1 { font-size: 21px; }
+    }
+
+    .compare-table { border: 1px solid var(--divider); border-radius: 10px; overflow: hidden; margin: 16px 0; }
+    .compare-row { display: grid; grid-template-columns: 120px 1fr 1fr 1fr; gap: 0; font-size: 13px; border-bottom: 1px solid var(--divider); }
+    .compare-row:last-child { border-bottom: none; }
+    .compare-cell { padding: 9px 10px; }
+    .compare-label { font-weight: 500; color: var(--text-sub); background: #fafafa; display: flex; align-items: center; }
+    .compare-header { font-weight: 700; background: #fafafa; border-bottom: 1px solid var(--divider); }
+
+    .step-flow {
+      display: flex; align-items: center; gap: 0; margin: 16px 0; flex-wrap: wrap;
+    }
+    .step-box {
+      background: var(--primary-light); border: 1px solid var(--primary-border);
+      border-radius: 8px; padding: 10px 16px; font-size: 13px; font-weight: 500;
+      color: var(--primary); text-align: center; min-width: 100px;
+    }
+    .step-arrow { font-size: 18px; color: var(--primary); padding: 0 6px; }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ==================== HEADER ==================== -->
+  <div class="header">
+    <div class="tag">Grasshopper Optimization Reference</div>
+    <div style="font-size:13px; color:var(--text-sub); margin-bottom:6px;">초지능형 건축환경 연구실 석사과정 연구원 조형준</div>
+    <h1>다목적 최적화 플러그인 가이드<br/>Galapagos · Octopus · Wallacei X</h1>
+    <div class="goal">
+      <strong>핵심 개념</strong> · <strong>컴포넌트 사용법</strong> · <strong>다목적 최적화 용어</strong> 체계적 정리 레퍼런스
+    </div>
+  </div>
+
+  <!-- ==================== PART A: 용어 ==================== -->
+  <div class="phase-label">Part A · 다목적 최적화 핵심 용어</div>
+
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">A</span>
+      <span class="section-title">최적화 기본 용어</span>
+    </div>
+    <div class="section-body">
+      <div class="term-grid">
+        <div class="term-card">
+          <div class="term-name">목적 함수</div>
+          <div class="term-eng">Objective Function</div>
+          <div class="term-desc">– 최적화하려는 성능 지표<br/>– 예: sDA(%), 냉난방 부하(kWh), ASE(%)<br/>– 단일 목적: 1개 / 다목적: 2개 이상 동시 처리</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">설계 변수 / 유전자</div>
+          <div class="term-eng">Design Variable / Gene</div>
+          <div class="term-desc">– 최적화 과정에서 탐색되는 입력 파라미터<br/>– GH에서 Number Slider 또는 GenePool로 정의<br/>– 각 슬라이더의 범위 = 탐색 공간</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">적합도</div>
+          <div class="term-eng">Fitness</div>
+          <div class="term-desc">– 특정 솔루션(변수 조합)의 목적 함수 만족 수치<br/>– 단일 목적 최적화에서 이 값을 최대화 또는 최소화</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">제약 조건</div>
+          <div class="term-eng">Constraint</div>
+          <div class="term-desc">– 솔루션이 반드시 만족해야 하는 조건<br/>– 예: sDA ≥ 30%, ASE ≤ 10%, DGP &lt; 0.45<br/>– 위반 솔루션은 폐기</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">세대</div>
+          <div class="term-eng">Generation</div>
+          <div class="term-desc">– 진화 알고리즘의 한 반복 주기<br/>– 각 세대에서 Population Size만큼 솔루션 평가<br/>– 교차·돌연변이를 통해 다음 세대 생성</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">인구 크기</div>
+          <div class="term-eng">Population Size</div>
+          <div class="term-desc">– 한 세대에 존재하는 솔루션(개체)의 수<br/>– 크면 다양성↑, 평가 시간↑<br/>– 시뮬레이션 소요 시간에 따라 조절</div>
+        </div>
+      </div>
+
+      <div class="sub-title" style="margin-top:20px;">진화 알고리즘 연산자</div>
+      <div class="term-grid">
+        <div class="term-card">
+          <div class="term-name">교차</div>
+          <div class="term-eng">Crossover</div>
+          <div class="term-desc">– 두 부모 솔루션의 유전자(파라미터 값)를 섞어 자식 생성<br/>– Crossover Rate↑ → 유전자 교환 활발</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">돌연변이</div>
+          <div class="term-eng">Mutation</div>
+          <div class="term-desc">– 솔루션의 유전자 값을 무작위 변경하는 연산<br/>– Mutation Probability(변이 확률) × Mutation Rate(변이 크기)로 제어<br/>– 지역 최적점 탈출에 기여</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">엘리트주의</div>
+          <div class="term-eng">Elitism</div>
+          <div class="term-desc">– 현재 세대의 최우수 솔루션을 다음 세대에 그대로 보존<br/>– 값↑ → 지역 최적화 강화 / 값↓ → 전역 탐색 강화</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">수렴</div>
+          <div class="term-eng">Convergence</div>
+          <div class="term-desc">– 세대 진행 시 솔루션들이 특정 영역으로 집중되는 현상<br/>– 파레토 프론트 이동 정지 → 수렴 판단 → 탐색 중단</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">B</span>
+      <span class="section-title">다목적 최적화 핵심 용어</span>
+    </div>
+    <div class="section-body">
+      <div class="term-grid">
+        <div class="term-card">
+          <div class="term-name">파레토 프론트</div>
+          <div class="term-eng">Pareto Front</div>
+          <div class="term-desc">– 어떤 다른 솔루션에게도 지배당하지 않는(non-dominated) 솔루션 집합<br/>– 한 목적 개선 → 반드시 다른 목적 악화되는 트레이드오프 경계</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">지배 / 비지배</div>
+          <div class="term-eng">Dominated / Non-dominated</div>
+          <div class="term-desc">– A가 B보다 모든 목적에서 같거나 더 좋고, 최소 하나에서 확실히 더 좋음 → A가 B를 "지배"<br/>– 아무에게도 지배당하지 않는 솔루션 = "비지배" 솔루션</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">하이퍼볼륨</div>
+          <div class="term-eng">Hypervolume</div>
+          <div class="term-desc">– 파레토 프론트가 목적 공간에서 차지하는 '부피'<br/>– 값↑ → 프론트 품질(범위·밀도)↑<br/>– Octopus가 실시간 그래프로 표시</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">무릎점</div>
+          <div class="term-eng">Knee Point</div>
+          <div class="term-desc">– 파레토 프론트 곡선에서 기울기가 급변하는 지점<br/>– 한 목적 소폭 양보 → 다른 목적 대폭 개선되는 최효율 절충점</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">표현형</div>
+          <div class="term-eng">Phenotype</div>
+          <div class="term-desc">– 유전자(파라미터 값)가 만들어내는 실제 결과물<br/>– 건축 최적화: 3D 형태(메시) = 표현형<br/>– Wallacei에서 Phenotype 재구성 가능</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">목적 공간</div>
+          <div class="term-eng">Objective Space</div>
+          <div class="term-desc">– 각 축 = 하나의 목적 함수 값<br/>– 2목적 → 2D 평면 / 3목적 → 3D 공간<br/>– 파레토 프론트 = 이 공간의 경계</div>
+        </div>
+      </div>
+
+      <div class="sub-title" style="margin-top:20px;">주요 알고리즘</div>
+      <div class="term-grid">
+        <div class="term-card">
+          <div class="term-name">SPEA-2</div>
+          <div class="term-eng">Strength Pareto Evolutionary Algorithm 2</div>
+          <div class="term-desc">– Octopus의 기본 알고리즘<br/>– 각 솔루션의 '강도(strength)' 계산 → 비지배 프론트 유지<br/>– 아카이브 초과 시 밀도 기반 축소</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">NSGA-II</div>
+          <div class="term-eng">Non-dominated Sorting Genetic Algorithm II</div>
+          <div class="term-desc">– Wallacei의 기본 알고리즘<br/>– 비지배 정렬(non-dominated sorting) + 밀집 거리(crowding distance)<br/>– 다양성 유지하며 파레토 프론트 탐색</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">시뮬레이트 어닐링</div>
+          <div class="term-eng">Simulated Annealing (SA)</div>
+          <div class="term-desc">– Galapagos의 두 번째 솔버<br/>– 금속 냉각 과정 모사: 초기 넓은 탐색 → 점차 정밀 탐색<br/>– 다수 유망 지점 발견에 유리</div>
+        </div>
+        <div class="term-card">
+          <div class="term-name">K-means 클러스터링</div>
+          <div class="term-eng">K-means Clustering</div>
+          <div class="term-desc">– Wallacei의 분석 기능<br/>– 솔루션들을 유사 그룹으로 분류 → 대표 솔루션 선택<br/>– 파레토 프론트 위 솔루션이 많을 때 유용</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== PART B: 3종 비교 ==================== -->
+  <div class="phase-label">Part B · 3종 플러그인 비교</div>
+
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">C</span>
+      <span class="section-title">한눈에 비교</span>
+    </div>
+    <div class="section-body">
+      <div class="compare-table">
+        <div class="compare-row">
+          <div class="compare-cell compare-header compare-label"></div>
+          <div class="compare-cell compare-header" style="color:var(--accent-blue);">Galapagos</div>
+          <div class="compare-cell compare-header" style="color:var(--primary);">Octopus</div>
+          <div class="compare-cell compare-header" style="color:var(--accent-purple);">Wallacei X</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-cell compare-label">목적 함수</div>
+          <div class="compare-cell">단일 목적</div>
+          <div class="compare-cell">다목적 (2+)</div>
+          <div class="compare-cell">다목적 (2+, 최대 10)</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-cell compare-label">알고리즘</div>
+          <div class="compare-cell">GA + SA</div>
+          <div class="compare-cell">SPEA-2 / HypE</div>
+          <div class="compare-cell">NSGA-II</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-cell compare-label">설치</div>
+          <div class="compare-cell"><strong>기본 내장</strong></div>
+          <div class="compare-cell">별도 설치</div>
+          <div class="compare-cell">별도 설치 (무료)</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-cell compare-label">인터랙션</div>
+          <div class="compare-cell">자동 탐색</div>
+          <div class="compare-cell"><strong>탐색 중</strong> 선호도 표시</div>
+          <div class="compare-cell"><strong>탐색 후</strong> 분석·선택</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-cell compare-label">하드 제약</div>
+          <div class="compare-cell">없음 (페널티 우회)</div>
+          <div class="compare-cell">Boolean 직접 연결</div>
+          <div class="compare-cell">One Over X 변환</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-cell compare-label">시각화</div>
+          <div class="compare-cell">세대별 그래프</div>
+          <div class="compare-cell">3D 뷰포트</div>
+          <div class="compare-cell">차트 + 클러스터링</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-cell compare-label">클러스터링</div>
+          <div class="compare-cell">없음</div>
+          <div class="compare-cell">없음</div>
+          <div class="compare-cell">K-means, 계층적</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-cell compare-label">Phenotype 재구성</div>
+          <div class="compare-cell">슬라이더 수동 복원</div>
+          <div class="compare-cell">Reinstate Solution</div>
+          <div class="compare-cell">Decode Phenotype 컴포넌트</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-cell compare-label">최적 용도</div>
+          <div class="compare-cell">빠른 단일 목적 탐색</div>
+          <div class="compare-cell">디자이너 주도 탐색</div>
+          <div class="compare-cell">데이터 기반 연구</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== PART C: Galapagos ==================== -->
+  <div class="phase-label">Part C · Galapagos — 단일 목적 최적화</div>
+
+  <div class="section accent-gal">
+    <div class="section-header">
+      <span class="section-num">1</span>
+      <span class="section-title">Galapagos 개요</span>
+    </div>
+    <div class="section-body">
+      <div class="sub-block">
+        <div class="sub-title">특징</div>
+        <ul>
+          <li><strong>Grasshopper 기본 내장</strong> — 별도 설치 없이 즉시 사용 가능</li>
+          <li><strong>단일 목적 함수</strong>만 지원 — 하나의 Fitness 값을 최대화·최소화·특정값 목표</li>
+          <li>Evolutionary Solver(GA)와 <strong>Simulated Annealing(SA)</strong> 두 가지 솔버 제공</li>
+          <li>GA는 단일 최적해 정교화에, SA는 여러 유망 지점 탐색에 강점</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="section accent-gal">
+    <div class="section-header">
+      <span class="section-num">2</span>
+      <span class="section-title">Galapagos 사용 방법</span>
+    </div>
+    <div class="section-body">
+      <div class="sub-block">
+        <div class="sub-title">연결 구조</div>
+        <div class="step-flow">
+          <div class="step-box">Number Slider<br/>(변수)</div>
+          <div class="step-arrow">→</div>
+          <div class="step-box">파라메트릭 모델<br/>(GH 정의)</div>
+          <div class="step-arrow">→</div>
+          <div class="step-box">성능 계산<br/>(시뮬레이션)</div>
+          <div class="step-arrow">→</div>
+          <div class="step-box">Fitness 값<br/>(단일 숫자)</div>
+        </div>
+      </div>
+
+      <div class="sub-block">
+        <div class="sub-title">컴포넌트 연결 절차</div>
+        <ul>
+          <li><strong>Step 1</strong> — 최적화할 변수를 Number Slider로 정의 (범위·정밀도 설정)</li>
+          <li><strong>Step 2</strong> — 해당 슬라이더를 <strong>더블클릭</strong>하여 Galapagos 에디터 열기
+            <ul>
+              <li>슬라이더를 우클릭하고 Galapagos를 선택하거나, 슬라이더 위에 Galapagos를 드래그하여 연결</li>
+            </ul>
+          </li>
+          <li><strong>Step 3</strong> — Fitness 입력에 최적화 대상 값(숫자 하나)을 연결
+            <ul>
+              <li>Genome 입력: 탐색할 Number Slider(들)</li>
+              <li>Fitness 입력: 최적화할 결과값 (Panel 또는 컴포넌트 출력)</li>
+            </ul>
+          </li>
+          <li><strong>Step 4</strong> — Fitness 방향 설정: <code>Maximize</code> / <code>Minimize</code> / <code>Find a Value</code></li>
+          <li><strong>Step 5</strong> — Solver 선택 → <code>Start</code> 클릭하여 탐색 실행</li>
+        </ul>
+      </div>
+
+      <div class="sub-block">
+        <div class="sub-title">주요 설정값</div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>항목</th><th>설명</th><th>권장값</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Population</strong></td><td>세대당 솔루션 수</td><td>50~100</td></tr>
+              <tr><td><strong>Maintain</strong></td><td>다음 세대로 유지할 비율</td><td>10~20%</td></tr>
+              <tr><td><strong>Inbreeding Factor</strong></td><td>유전적 유사성 제한</td><td>75% (기본값)</td></tr>
+              <tr><td><strong>Max Stagnant</strong></td><td>개선 없이 허용할 세대 수</td><td>50 (자동 종료 조건)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="point-box">
+        <div class="point-label">주의사항</div>
+        <ul>
+          <li>Galapagos는 <strong>단일 목적만</strong> 지원 — 여러 목적을 가중합으로 합치면 트레이드오프 탐색이 불가</li>
+          <li>하드 제약 조건이 없으므로, 제약 위반 시 <strong>페널티 값을 Fitness에 반영</strong>하는 방식으로 우회</li>
+          <li>시뮬레이션이 오래 걸리는 경우 Population을 줄이고 Max Stagnant를 높여 효율적으로 탐색</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== PART D: Octopus ==================== -->
+  <div class="phase-label">Part D · Octopus — 인터랙티브 다목적 최적화</div>
+
+  <div class="section accent-oct">
+    <div class="section-header">
+      <span class="section-num">3</span>
+      <span class="section-title">Octopus 개요</span>
+    </div>
+    <div class="section-body">
+      <div class="sub-block">
+        <div class="sub-title">특징</div>
+        <ul>
+          <li><strong>다목적 최적화</strong> — 최소 2개 이상의 목적 함수를 동시에 최적화</li>
+          <li><strong>SPEA-2 / HypE</strong> 알고리즘 선택 가능</li>
+          <li>탐색 <strong>중</strong>에 사용자가 선호도를 표시하여 <strong>탐색 방향을 유도</strong> 가능</li>
+          <li><strong>3D 뷰포트</strong>에서 파레토 프론트를 실시간 시각화</li>
+          <li>Boolean <strong>하드 제약</strong> 조건을 직접 연결 가능</li>
+          <li>히스토리 분기·재개를 통한 탐색 타임라인 관리</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="section accent-oct">
+    <div class="section-header">
+      <span class="section-num">4</span>
+      <span class="section-title">Octopus 컴포넌트 연결</span>
+    </div>
+    <div class="section-body">
+      <div class="sub-block">
+        <div class="sub-title">입력 포트</div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>입력</th><th>타입</th><th>설명</th><th>연결 방법</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Parameters</strong></td><td>Number Slider / GenePool</td><td>탐색할 설계 변수</td><td>첫 슬라이더 일반 연결, 이후 <strong>Shift+연결</strong>으로 추가</td></tr>
+              <tr><td><strong>Num</strong></td><td>Number</td><td>목적 함수 값 (최소화 방향)</td><td>최대화 대상은 <strong>-1 곱하여</strong> 연결. Shift+연결으로 복수 목적 추가</td></tr>
+              <tr><td><strong>Txt</strong></td><td>Text</td><td>목적 함수 이름</td><td>Panel로 이름 입력 → Merge → 연결</td></tr>
+              <tr><td><strong>Bool</strong></td><td>Boolean</td><td>하드 제약 (선택)</td><td><code>true</code>만 유효, <code>false</code>인 솔루션은 폐기</td></tr>
+              <tr><td><strong>Mesh</strong></td><td>Mesh</td><td>솔루션 3D 형태 (선택)</td><td>뷰포트에서 솔루션 형태 미리보기용</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="sub-block">
+        <div class="sub-title">목적 함수 방향 처리</div>
+        <ul>
+          <li>Octopus는 모든 목적을 <strong>최소화 방향</strong>으로 취급</li>
+          <li><strong>최대화</strong>하고 싶은 목적 → <code>Multiplication</code> 컴포넌트로 <strong>-1을 곱한 뒤</strong> Num에 연결</li>
+          <li>예: sDA 65% → -65로 변환. Octopus가 -65를 최소화 → 원래 sDA 최대화</li>
+          <li><strong>최소화</strong>하고 싶은 목적 → 그대로 연결</li>
+        </ul>
+      </div>
+
+      <div class="sub-block">
+        <div class="sub-title">알고리즘 설정 (Settings 패널)</div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>설정</th><th>설명</th><th>권장 초기값</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Elitism</strong></td><td>Elite에서 교배하는 비율. 높으면 지역 최적화 강화</td><td>0.5</td></tr>
+              <tr><td><strong>Mut. Probability</strong></td><td>각 유전자의 돌연변이 확률</td><td>0.5 ~ 0.6</td></tr>
+              <tr><td><strong>Mutation Rate</strong></td><td>돌연변이 크기 (낮으면 미세, 높으면 큰 변화)</td><td>0.05 ~ 0.1</td></tr>
+              <tr><td><strong>Crossover Rate</strong></td><td>두 솔루션 간 파라미터 교환 확률</td><td>0.9</td></tr>
+              <tr><td><strong>Population Size</strong></td><td>세대당 솔루션 수 (Elite 포함 2×PopSize)</td><td>30 ~ 50 (시뮬레이션 무거우면 축소)</td></tr>
+              <tr><td><strong>Max Generations</strong></td><td>0이면 무한 탐색, 수동 Stop</td><td>0</td></tr>
+              <tr><td><strong>Minim. Rhino on Start</strong></td><td>탐색 시 Rhino 최소화 → 성능 최대 20배 향상</td><td><strong>체크 권장</strong></td></tr>
+              <tr><td><strong>Constraints: Fill Random</strong></td><td>첫 세대를 유효한 솔루션으로만 채우기</td><td><strong>체크 권장</strong></td></tr>
+              <tr><td><strong>Save Interval</strong></td><td>자동 저장 간격 (세대 수)</td><td>5 ~ 10</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="sub-block">
+        <div class="sub-title">뷰포트 주요 기능</div>
+        <ul>
+          <li><strong>불투명 큐브</strong> = 파레토 프론트 (비지배 솔루션)</li>
+          <li><strong>반투명 큐브</strong> = 지배당한 솔루션 (Elite에는 속함)</li>
+          <li><strong>노란 구체</strong> = 사용자가 Mark한 솔루션</li>
+          <li>솔루션 좌클릭 → <strong>Reinstate Solution</strong>: GH 슬라이더에 파라미터 복원</li>
+          <li>솔루션 좌클릭 → <strong>Mark Preferred (Obj)</strong>: 목적 공간에서 선호 영역 표시</li>
+          <li>솔루션 좌클릭 → <strong>Mark Preferred (Gen)</strong>: 유전적(형태적) 유사 솔루션 선호</li>
+        </ul>
+      </div>
+
+      <div class="sub-block">
+        <div class="sub-title">실행 워크플로우</div>
+        <div class="step-flow">
+          <div class="step-box">파라미터<br/>연결</div>
+          <div class="step-arrow">→</div>
+          <div class="step-box">Start /<br/>Start with Presets</div>
+          <div class="step-arrow">→</div>
+          <div class="step-box">5~10세대 후<br/>Stop</div>
+          <div class="step-arrow">→</div>
+          <div class="step-box">선호도<br/>Mark</div>
+          <div class="step-arrow">→</div>
+          <div class="step-box">재개 →<br/>수렴 확인</div>
+          <div class="step-arrow">→</div>
+          <div class="step-box">Reinstate<br/>검증</div>
+        </div>
+      </div>
+
+      <div class="point-box">
+        <div class="point-label">핵심 팁</div>
+        <ul>
+          <li><strong>Start with Presets</strong>를 사용하면 현재 GH 슬라이더 값을 초기 시드로 활용 → 완전 랜덤보다 효율적</li>
+          <li>수렴 그래프(11번 영역)에서 상·하한 경계가 안정되면 탐색 종료</li>
+          <li>최종 후보 2~3개를 Reinstate한 뒤 <strong>정밀 시뮬레이션으로 검증</strong>하는 과정 필수</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== PART E: Wallacei X ==================== -->
+  <div class="phase-label">Part E · Wallacei X — 데이터 중심 다목적 최적화</div>
+
+  <div class="section accent-wal">
+    <div class="section-header">
+      <span class="section-num">5</span>
+      <span class="section-title">Wallacei X 개요</span>
+    </div>
+    <div class="section-body">
+      <div class="sub-block">
+        <div class="sub-title">특징</div>
+        <ul>
+          <li><strong>NSGA-II</strong> 기반 다목적 진화 알고리즘</li>
+          <li>최대 <strong>10개 목적 함수</strong>까지 동시 최적화 가능</li>
+          <li>탐색 완료 후 <strong>풍부한 분석 도구</strong> 제공: 표준편차 차트, 다이아몬드 차트, 평행좌표 플롯</li>
+          <li><strong>K-means 클러스터링</strong>과 응집형 계층적 클러스터링으로 솔루션 군 분류</li>
+          <li><strong>Decode Phenotype</strong> 컴포넌트로 선택한 솔루션의 3D 형태를 GH 캔버스에 재구성</li>
+          <li>모든 목적을 <strong>최소화 방향</strong>으로 취급 (Octopus와 동일)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="section accent-wal">
+    <div class="section-header">
+      <span class="section-num">6</span>
+      <span class="section-title">Wallacei X 컴포넌트 연결</span>
+    </div>
+    <div class="section-body">
+      <div class="sub-block">
+        <div class="sub-title">입력 포트</div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>입력</th><th>타입</th><th>설명</th><th>연결 방법</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Genes</strong></td><td>Number Slider / GenePool</td><td>탐색할 설계 변수</td><td>슬라이더 범위 = 탐색 범위. 정밀도 주의</td></tr>
+              <tr><td><strong>Objectives</strong></td><td>Number</td><td>목적 함수 값 (최소화 방향)</td><td>최대화 대상 → <strong>One Over X</strong> 컴포넌트로 역수 변환</td></tr>
+              <tr><td><strong>Phenotype</strong></td><td>Geometry / Data</td><td>솔루션 표현형 (선택)</td><td>3D 메시·서피스 등을 연결하면 탐색 후 재구성 가능</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="sub-block">
+        <div class="sub-title">목적 함수 방향 처리 — One Over X</div>
+        <ul>
+          <li>Wallacei도 모든 목적을 <strong>최소화 방향</strong>으로 취급</li>
+          <li><strong>최대화</strong>하고 싶은 목적 → <code>Math → Polynomials → One Over X</code> 컴포넌트 사용</li>
+          <li>예: sDA = 65 → 1/65 ≈ 0.0154. Wallacei가 0.0154를 최소화 → 원래 sDA 최대화</li>
+          <li>Octopus의 "-1 곱하기"와 다르므로 주의 — <strong>Wallacei는 역수</strong>, <strong>Octopus는 부호 반전</strong></li>
+        </ul>
+      </div>
+
+      <div class="sub-block">
+        <div class="sub-title">제약 조건 처리</div>
+        <ul>
+          <li>Wallacei에는 Octopus 같은 Bool 입력이 없음</li>
+          <li><strong>방법 1</strong> — 슬라이더 범위 자체를 제약 범위로 설정 (물리적 제약)</li>
+          <li><strong>방법 2</strong> — 제약 위반 시 목적 함수에 큰 페널티 값을 부여</li>
+          <li><strong>방법 3</strong> — 탐색 완료 후 분석 단계에서 제약 위반 솔루션을 필터링</li>
+        </ul>
+      </div>
+
+      <div class="sub-block">
+        <div class="sub-title">알고리즘 설정 (Wallacei X 인터페이스 내부)</div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>설정</th><th>설명</th><th>권장 초기값</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Population Size</strong></td><td>세대당 솔루션 수</td><td>50 ~ 100</td></tr>
+              <tr><td><strong>Generation Count</strong></td><td>총 실행 세대 수</td><td>20 ~ 50 (시뮬레이션 속도에 따라)</td></tr>
+              <tr><td><strong>Crossover Probability</strong></td><td>교차 확률</td><td>0.9</td></tr>
+              <tr><td><strong>Mutation Probability</strong></td><td>돌연변이 확률</td><td>1/n (n = 변수 수)</td></tr>
+              <tr><td><strong>Distribution Index (SBX)</strong></td><td>교차 분포 지수. 높으면 부모와 유사</td><td>20 (기본값)</td></tr>
+              <tr><td><strong>Distribution Index (Mut)</strong></td><td>돌연변이 분포 지수. 높으면 미세 변이</td><td>20 (기본값)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="sub-block">
+        <div class="sub-title">실행 워크플로우</div>
+        <div class="step-flow">
+          <div class="step-box">Genes +<br/>Objectives 연결</div>
+          <div class="step-arrow">→</div>
+          <div class="step-box">Wallacei X<br/>더블클릭 → 설정</div>
+          <div class="step-arrow">→</div>
+          <div class="step-box">Run<br/>Simulation</div>
+          <div class="step-arrow">→</div>
+          <div class="step-box">Selection 탭<br/>분석·선택</div>
+          <div class="step-arrow">→</div>
+          <div class="step-box">Export List<br/>→ Decode</div>
+        </div>
+      </div>
+
+      <div class="sub-block">
+        <div class="sub-title">탐색 후 분석 (Wallacei Analytics)</div>
+        <ul>
+          <li><strong>Objective Space (OS)</strong> — 전체 세대의 목적 공간 시각화</li>
+          <li><strong>Pareto Front (PF)</strong> — 특정 세대의 비지배 프론트 추출 (OS와 함께 사용)</li>
+          <li><strong>Parallel Coordinate Plot</strong> — 솔루션을 선으로 표현, 목적 간 관계 파악</li>
+          <li><strong>Standard Deviation Chart</strong> — 세대별 목적 값의 분포 변화 확인</li>
+          <li><strong>K-means Clustering</strong> — 유사 솔루션 군 분류 → 대표 솔루션 선택</li>
+          <li><strong>Decode Phenotype</strong> 컴포넌트 → 선택한 솔루션의 3D 형태를 GH 캔버스에 재구성</li>
+        </ul>
+      </div>
+
+      <div class="point-box">
+        <div class="point-label">핵심 팁</div>
+        <ul>
+          <li>탐색 완료 후 반드시 <strong>GH 파일 저장</strong> — Wallacei 결과가 파일에 포함됨</li>
+          <li><strong>Data 출력</strong>에 Data 컴포넌트를 연결하고 <strong>Internalize</strong>하면 결과 영구 보존</li>
+          <li>목적 2~3개 권장 — 너무 많으면 탐색 시간 급증 및 파레토 프론트 해석 난이도 상승</li>
+          <li>Design Explorer(온라인 도구)와 연동하면 결과를 인터랙티브하게 탐색 가능</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+
+</div>
+</body>
+</html>
